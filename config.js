@@ -1,2 +1,2 @@
-export const url = 'PASTE_SUPABASE_URL';
-export const key = 'PASTE_PUBLISHABLE_KEY';
+export const url = "https://lolehhagkmpfmabfiyrz.supabase.co";
+export const key = "sb_publishable_3pnVmH01SCNRKc3I5GtOrg_dIn5DfyI";
