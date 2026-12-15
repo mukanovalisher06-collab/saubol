@@ -1,0 +1,4 @@
+import {db,safeUrl,initial} from './db.js';
+let data=initial;
+if(db){try{const {data:row,error}=await db.from('artist').select('content').eq('id',1).single();if(error)throw error;data=row.content}catch(e){document.querySelector('#links').textContent='Не удалось загрузить ссылки. Обновите страницу.'}}
+document.title=data.name;document.querySelector('#name').textContent=data.name;document.querySelector('#bio').textContent=data.bio;const photo=safeUrl(data.photo);if(photo){const img=document.createElement('img');img.src=photo;img.alt=data.name;document.querySelector('#photo').replaceChildren(img)}for(const l of data.links||[]){if(!l.enabled||!safeUrl(l.url))continue;const a=document.createElement('a');a.className='link';a.href=safeUrl(l.url);a.target='_blank';a.rel='noopener noreferrer';a.textContent=(l.icon||'↗')+'  '+l.title;document.querySelector('#links').append(a)}
