@@ -1,7 +1,6 @@
 import {db,normalize,render} from './db.js';
 const root=document.querySelector('#page'),status=document.querySelector('#status'),theme=document.querySelector('#theme');
-function setTheme(t){document.documentElement.dataset.theme=t;theme.textContent=t==='light'?'☾':'☀';theme.setAttribute('aria-pressed',String(t==='light'));try{localStorage.setItem('saubol-theme',t)}catch{}}
-let initial='dark';try{initial=localStorage.getItem('saubol-theme')||'dark'}catch{}setTheme(initial);theme.onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+import './theme.js';
 render(root,normalize());let loading=false;
 async function refresh(){if(loading)return;loading=true;try{if(!db)throw Error('Нет подключения Supabase');const {data,error}=await db.from('artist').select('content').eq('id',1).single();if(error)throw error;if(!data?.content)throw Error('Нет строки профиля id=1');render(root,normalize(data.content));document.title=data.content.name||'SAUBOL';status.textContent=''}catch(e){status.textContent='Не удалось загрузить профиль: '+e.message}finally{loading=false}}
 refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});window.addEventListener('storage',e=>{if(e.key==='saubol-published')refresh()});
