@@ -28,3 +28,23 @@ dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragging'))
 dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragging');if(uploadTarget&&e.dataTransfer.files.length===1)choosePhoto(uploadTarget,e.dataTransfer.files[0]);else $('uploadError').textContent='Выберите одну фотографию.'});
 $('uploadCancel').onclick=()=>uploadDialog.close();
 uploadDialog.addEventListener('close',()=>{uploadTarget=null;dropZone.classList.remove('dragging')});
+
+// 4.3: reset published profile, without deleting account or storage objects.
+const resetDialog=$('resetDialog');
+$('resetOpen').onclick=()=>{if(!db||!c||busy)return;$('resetError').textContent='';resetDialog.showModal()};
+$('resetBack').onclick=()=>{if(!busy)resetDialog.close()};
+resetDialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('resetConfirm').onclick=async()=>{
+ if(!db||!c||busy)return;
+ busy=true;syncGuard();lockEditor(true);$('resetBack').disabled=true;$('resetConfirm').disabled=true;$('resetError').textContent='';$('resetConfirm').textContent='Сброс…';
+ try{
+  const empty=normalize({name:'SAUBOL',bio:'',photo:'',background:'',accent:'#803d54',links:[]});
+  const {data,error}=await db.from('artist').update({content:empty}).eq('id',1).select('id,content').single();
+  if(error||!data)throw error||Error('Нет прав на запись');
+  for(const k of ['photo','background']){if(pending[k]?.preview)URL.revokeObjectURL(pending[k].preview);delete pending[k];$(k).value='';$(k+'Filename').textContent=''}
+  c=normalize(data.content);baseline=JSON.stringify(c);$('name').value=c.name;$('bio').value=c.bio;$('accent').value=c.accent;draw();preview();
+  try{localStorage.setItem('saubol-published',String(Date.now()))}catch{}
+  resetDialog.close();msg('Данные сброшены. Пустой шаблон опубликован.');
+ }catch(e){$('resetError').textContent=e.message||'Не удалось выполнить сброс';msg('Не удалось подтвердить сброс. Проверьте подключение и обновите страницу.')}
+ finally{busy=false;lockEditor(false);syncGuard();$('resetBack').disabled=false;$('resetConfirm').disabled=false;$('resetConfirm').textContent='Подтвердить'}
+};
