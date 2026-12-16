@@ -48,3 +48,36 @@ $('resetConfirm').onclick=async()=>{
  }catch(e){$('resetError').textContent=e.message||'Не удалось выполнить сброс';msg('Не удалось подтвердить сброс. Проверьте подключение и обновите страницу.')}
  finally{busy=false;lockEditor(false);syncGuard();$('resetBack').disabled=false;$('resetConfirm').disabled=false;$('resetConfirm').textContent='Подтвердить'}
 };
+
+// 4.4: authenticated password change, no privileged keys.
+const passwordDialog=$('passwordDialog'), passwordForm=$('passwordForm');
+let passwordBusy=false;
+function clearPasswordForm(){passwordForm.reset();for(const k of ['currentPass','newPass','repeatPass'])$(k).type='password';$('passwordError').textContent=''}
+$('passwordOpen').onclick=()=>{if(!db||busy)return;if(dirty()){msg('Сначала сохраните и опубликуйте изменения профиля.');return}clearPasswordForm();passwordDialog.showModal()};
+$('passwordBack').onclick=()=>{if(!passwordBusy)passwordDialog.close()};
+passwordDialog.addEventListener('cancel',e=>{if(passwordBusy)e.preventDefault()});
+passwordDialog.addEventListener('close',clearPasswordForm);
+$('showPass').onchange=()=>{for(const k of ['currentPass','newPass','repeatPass'])$(k).type=$('showPass').checked?'text':'password'};
+passwordForm.onsubmit=async e=>{
+ e.preventDefault();if(passwordBusy||busy||!db)return;
+ const current=$('currentPass').value,next=$('newPass').value,repeat=$('repeatPass').value;
+ const err=s=>$('passwordError').textContent=s;err('');
+ if(next.length<8)return err('Новый пароль должен содержать минимум 8 символов.');
+ if(next!==repeat)return err('Новые пароли не совпадают.');
+ if(next===current)return err('Новый пароль должен отличаться от текущего.');
+ passwordBusy=true;busy=true;syncGuard();lockEditor(true);$('passwordBack').disabled=true;$('passwordSubmit').disabled=true;$('passwordSubmit').textContent='Проверка…';
+ for(const k of ['currentPass','newPass','repeatPass','showPass'])$(k).disabled=true;
+ try{
+  const {data,error}=await db.auth.getUser();if(error||!data.user?.email)throw Error('Сессия недействительна. Войдите снова.');
+  const verified=await db.auth.signInWithPassword({email:data.user.email,password:current});
+  if(verified.error)throw Error(verified.error.status===400?'Не удалось подтвердить текущий пароль. Проверьте его.':verified.error.message);
+  if(verified.data.user?.id!==data.user.id)throw Error('Не удалось подтвердить аккаунт.');
+  const changed=await db.auth.updateUser({password:next});if(changed.error)throw changed.error;
+  const signedOut=await db.auth.signOut({scope:'global'});
+  if(signedOut.error){await db.auth.signOut({scope:'local'});$('passwordSuccess').querySelector('p').textContent='Пароль изменён. Не удалось подтвердить завершение всех других сессий. Войдите снова с новым паролем.';}
+  passwordDialog.close();$('editor').hidden=true;$('login').hidden=true;msg('Пароль изменён.');$('passwordSuccess').showModal();
+ }catch(e){err(e.message||'Не удалось изменить пароль.');$('currentPass').value='';}
+ finally{passwordBusy=false;busy=false;lockEditor(false);syncGuard();$('passwordBack').disabled=false;$('passwordSubmit').disabled=false;$('passwordSubmit').textContent='Изменить';for(const k of ['currentPass','newPass','repeatPass','showPass'])$(k).disabled=false;}
+};
+$('passwordContinue').onclick=()=>location.reload();
+$('passwordSuccess').addEventListener('cancel',e=>{e.preventDefault();location.reload()});
